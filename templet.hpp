@@ -137,7 +137,7 @@ namespace templet {
     };
 
     //   HTTP server that exposes a wal:
-    //   GET  /                            -> 200, body = "Templet application stub is active.",
+    //   GET  /                            -> 200, body = "Templet application is active.",
     //                                             header Content-Type: text/plain
     //   POST /write?tag=N  (body = blob)  -> 200, body = index
     //   GET  /read?index=N                -> 200, body = blob, header X-Tag = tag
@@ -147,7 +147,7 @@ namespace templet {
         stub(wal*w,const std::string& host,int port):_wal(*w),_is_running(false){
 
            _svr.Get("/", [](const httplib::Request&, httplib::Response& res) {
-                res.set_content("Templet application stub is active.", "text/plain");
+                res.set_content("Templet application is active.", "text/plain");
             });
 
            _svr.Post("/write", [this](const httplib::Request& req, httplib::Response& res) {
