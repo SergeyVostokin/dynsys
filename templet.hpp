@@ -19,7 +19,7 @@
 
 #include "httplib.h"
 
-const double POLLING_INTERVAL = 0.25;//seconds
+const double POLLING_INTERVAL = 0.1;//seconds
 
 namespace templet {
 
@@ -659,7 +659,7 @@ namespace templet {
 					unsigned iter; in >> iter; 
 					
 					auto it = std::find(_inprocess.begin(),_inprocess.end(),iter);
-					if(*it==iter){
+					if(it!=_inprocess.end() && *it==iter){
 						_inprocess.erase(it);
 						if(_master)_load(iter,in,true);
 						_processed++;

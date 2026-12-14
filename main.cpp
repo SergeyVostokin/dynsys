@@ -1,8 +1,6 @@
 #include "templet.hpp"
 #include <iostream>
 
-const int SIZE = 20;
-
 int main(int argc, char* argv[])
 {   
     bool master=true;
@@ -10,7 +8,7 @@ int main(int argc, char* argv[])
     templet::env env(cfg);
 
     cfg.file(std::string("wal.dat"));
-    cfg.pool(10);// set thread pool size or '0' - for defaul size
+    cfg.pool(10);// number of threads in worker node
     
     if(argc==1){ // local execution without networking
         master = true;    
@@ -20,6 +18,7 @@ int main(int argc, char* argv[])
     else if(argc==2){// server 
         master = true;
         cfg.srv(std::string("0.0.0.0"),static_cast<int>(std::stoul(argv[1])));
+        cfg.pool(1);// the master node has no worker threads
     }
     else if(argc==3){// client
         master = false;
@@ -31,16 +30,23 @@ int main(int argc, char* argv[])
     }
     
     env([&](unsigned pid,templet::wal& wal) {
+ 
+        const int SIZE = 200;
 
         std::vector<int> N;
         std::vector<int> NxN;
 
         templet::map map(wal);
 
-           if(master && pid==0){// in master 'process'
+        if(master && pid==0){// in master 'process'
             N.resize(SIZE); NxN.resize(SIZE);
             for(int i=0; i<SIZE; i++) N[i]=i+1;
+
+            std::cout << "please, enter something to start processing:";
+            std::string str; std::cin >> str;
+
             map.init(SIZE);
+            std::cout << "master is waiting for results..." << std::endl;
         }
         
         map(
@@ -57,20 +63,11 @@ int main(int argc, char* argv[])
             },
             [&](unsigned iter, std::istream& in, bool mapped) {
                 if(!mapped) in >> N[iter];  // in worker 'processes' befor all 'map'
-                else in >> NxN[iter];       // in master 'process'
+                else{ in >> NxN[iter];      // in master 'process'
+                    std::cout<<N[iter]<<"*"<<N[iter]<<"="<<NxN[iter]<<std::endl;
+                }
             }
         );
-
-        if(master && pid==0){// in master 'process'
-            for(int i=0;i<SIZE;i++){
-                std::cout<<N[i]<<"*"<<N[i]<<"="<<NxN[i]<<std::endl;
-                if(SIZE>6 && i==3) break;
-            }
-            if(SIZE>6){
-                std::cout << "..." << std::endl;
-                std::cout<<N[SIZE-1]<<"*"<<N[SIZE-1]<<"="<<NxN[SIZE-1]<<std::endl;
-            }
-        }
     });
     
     return EXIT_SUCCESS;
