@@ -1,47 +1,7 @@
 #include "templet.hpp"
-
 #include <iostream>
 
-class counter :public templet::glob {
-public:
-	counter(templet::wal& wal) :glob(wal),_counter(0),_go_flag(false) { init(); }
-    counter(const std::string& filename) :glob(filename),_counter(0),_go_flag(false) { init(); }
-public:
-    void go(){ //{_go_flag = true;}
-		update(_go,
-			[this](std::istream&,std::ostream&) {
-                _go_flag = true;
-			});
-    }
-    void wait_go(){// while(!_go_flag);
-        update();
-        while(!_go_flag){
-            templet::env::delay(0.5);
-            update();
-        }
-    }
-	unsigned inc(unsigned count) { //{_counter += count;return _counter;}
-        unsigned ret;
-		update(_inc, [&](std::ostream&out) {
-			out << count;
-			},
-			[this](std::istream&in, std::ostream&out) {
-				unsigned count; in >> count;
-				_counter += count;
-                out << _counter;
-			},
-            [&](std::istream&in) {
-    			in >> ret;
-		});
-        return ret;
-	}
-private:
-	unsigned _counter;
-    bool _go_flag;
-private:
-	enum { _go,_inc };
-	void on_init() override { go(); inc(0); }
-};
+const int SIZE = 20;
 
 int main(int argc, char* argv[])
 {   
@@ -70,41 +30,48 @@ int main(int argc, char* argv[])
         return EXIT_FAILURE;
     }
     
-    std::mutex mut;
     env([&](unsigned pid,templet::wal& wal) {
-        
-        counter a_counter(wal); //using 'a_counter' as a global object
 
-        if (pid == 0 && master){ // in master 'process'
-            std::cout << "when all workers are ready to do increments, enter something here >";
-            std::string str; std::cin >> str;
-            a_counter.go();
-        }
-        else{ // in worker 'process'
-            if(!master && pid==0) std::cout 
-                << "in a worker process, waiting for the master process to start..." 
-                << std::endl;
-            a_counter.wait_go();
-        }
-            
-        a_counter.inc(1);
-        
-        { 
-            std::unique_lock<std::mutex> lock(mut);
-            std::cout << "local process #" << pid << " finished" << std::endl;
-        }
+        std::vector<int> N;
+        std::vector<int> NxN;
 
-        if (pid == 0 && master){
-            templet::env::delay(1.0);
-            std::cout << "when all workers are finished, enter something here >";
-            std::string str; std::cin >> str;
+        templet::map map(wal);
+
+           if(master && pid==0){// in master 'process'
+            N.resize(SIZE); NxN.resize(SIZE);
+            for(int i=0; i<SIZE; i++) N[i]=i+1;
+            map.init(SIZE);
+        }
+        
+        map(
+            [&](unsigned size){// in worker 'processes'
+                N.resize(SIZE); NxN.resize(SIZE);        
+            },
+            [&](unsigned iter){ // in worker 'processes'
+                NxN[iter] = N[iter] * N[iter];
+                templet::env::delay(1.0);//simulate workload
+            },
+            [&](unsigned iter, std::ostream& out, bool mapped) {
+                if(!mapped) out << N[iter]; // in master 'process' 
+                else out << NxN[iter];      // in worker 'processes' after each 'map'
+            },
+            [&](unsigned iter, std::istream& in, bool mapped) {
+                if(!mapped) in >> N[iter];  // in worker 'processes' befor all 'map'
+                else in >> NxN[iter];       // in master 'process'
+            }
+        );
+
+        if(master && pid==0){// in master 'process'
+            for(int i=0;i<SIZE;i++){
+                std::cout<<N[i]<<"*"<<N[i]<<"="<<NxN[i]<<std::endl;
+                if(SIZE>6 && i==3) break;
+            }
+            if(SIZE>6){
+                std::cout << "..." << std::endl;
+                std::cout<<N[SIZE-1]<<"*"<<N[SIZE-1]<<"="<<NxN[SIZE-1]<<std::endl;
+            }
         }
     });
-
-    if(master){
-        counter a_counter(std::string("wal.dat")); //using 'a_counter' as a local object
-        std::cout << "total number of increments: " << a_counter.inc(0) << std::endl;
-    }
     
     return EXIT_SUCCESS;
  }
