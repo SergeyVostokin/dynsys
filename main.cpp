@@ -1,5 +1,6 @@
 #include "templet.hpp"
 #include <iostream>
+#include <fstream>
 
 int main(int argc, char* argv[])
 {   
@@ -9,6 +10,19 @@ int main(int argc, char* argv[])
 
     cfg.file(std::string("wal.dat"));
     cfg.pool(10);// number of threads in worker node
+
+    {
+        std::ifstream wal("wal.dat");
+        if(wal){
+            cfg.resume(true);
+            templet::walfix walfix;
+            walfix("wal.dat",true);
+            if(!(walfix.valid()||walfix.fixed())){
+                std::cout << "error: cannot fix 'wal.dat'";
+                return EXIT_FAILURE;
+            }
+        }
+    }
     
     if(argc==1){ // local execution without networking
         master = true;    
