@@ -345,7 +345,6 @@ namespace templet {
             else if(argc==2){// server 
                 _master = true;
                 srv(std::string("0.0.0.0"),static_cast<int>(std::stoul(argv[1])));
-                pool(1);// the master node has no worker threads
             }
             else if(argc==3){// client
                 _master = false;
