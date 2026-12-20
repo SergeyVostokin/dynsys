@@ -6,7 +6,7 @@ int main(int argc, char* argv[])
     templet::cfg cfg(argc,argv);
     templet::env env(cfg);
 
-    cfg.pool(10);// for a worker node, you can specify a certain number of threads in pool
+    cfg.pool(10);// you can specify a certain number of threads in pool
     
     env([&](unsigned pid,templet::wal& wal) {
  
